@@ -102,7 +102,9 @@ try {
     };
   }, accent);
   const page = await context.newPage();
-  if (scenario.mocks) {
+  // useMocks false records against the real handlers. A cue then proves the app answers.
+  const useMocks = cfg.useMocks !== false;
+  if (useMocks && scenario.mocks) {
     for (const mock of scenario.mocks) {
       await page.route(mock.url, (route) => route.fulfill({
         status: mock.status ?? 200,
@@ -110,6 +112,14 @@ try {
         body: JSON.stringify(mock.json),
       }));
     }
+  }
+  if (!useMocks) console.log('record: mocks off. Every cue must find its target in live responses.');
+  const liveFailures = [];
+  const liveMisses = [];
+  if (!useMocks) {
+    page.on('response', (res) => {
+      if (res.status() >= 400) liveFailures.push(`${res.status()} ${res.url()}`);
+    });
   }
   const t0 = Date.now();
   const now = () => (Date.now() - t0) / 1000;
@@ -134,25 +144,37 @@ try {
       const locator = typeof cue.target === 'string' ? page.locator(cue.target) : await cue.target?.(page);
       const target = locator?.first();
       let box = null;
+      const missing = [];
       if (target) {
-        await target.waitFor({ state: 'visible', timeout: 10000 });
+        try {
+          await target.waitFor({ state: 'visible', timeout: 10000 });
+        } catch {
+          missing.push(id);
+        }
+      }
+      if (target && !missing.length) {
         await target.scrollIntoViewIfNeeded();
         await page.waitForTimeout(120);
         if (cue.action === 'hover' || cue.action === 'click') await target.hover();
         box = await target.boundingBox();
       }
+      // With mocks off, a cue that finds nothing is a failure, not a video without a ring.
+      const found = Boolean(target) && !missing.length;
+      if (!useMocks && !found) liveMisses.push(id);
       const color = flip++ % 2 ? '#ff00ff' : '#00ffff';
       await clearRings();
-      if (target) await target.evaluate((node) => __demo.ring(node));
+      if (found) await target.evaluate((node) => __demo.ring(node));
       // The marker always goes on the top page, so the corner check sees it.
       await page.evaluate((fill) => __demo.marker(fill), color);
       const at = now();
-      timeline.cues.push({ id, at, dur: spoken.dur, file: spoken.file, ring: Boolean(target), box });
+      timeline.cues.push({ id, at, dur: spoken.dur, file: spoken.file, ring: found, box });
       await page.waitForTimeout(Math.max(0, (at + spoken.dur) * 1000 + gapMs - (Date.now() - t0)));
-      if (cue.action === 'click' && target) {
+      if (cue.action === 'click' && found) {
         await clearRings();
         await target.click();
       }
+      // When a cue found nothing in live mode, the next step of the scenario cannot run.
+      if (!useMocks && !found) continue;
       await cue.after?.(page, cfg.base);
     }
     await clearRings();
@@ -163,10 +185,14 @@ try {
   const videoPath = await video.path();
   timeline.video = path.relative(project, videoPath);
   alignToVideo(timeline, videoPath, cfg.fps ?? 30);
+  timeline.live = { useMocks, misses: liveMisses, httpFailures: liveFailures };
   const start = Math.max(0, timeline.groups[0].at - 0.25);
   writeFileSync(path.join(outDir, 'timeline.json'), JSON.stringify(timeline, null, 2));
   writeFileSync(path.join(outDir, 'mux.json'), JSON.stringify({ start }, null, 2));
   console.log(`record: ${timeline.groups.length} groups, ${timeline.cues.length} cues`);
+  if (liveMisses.length) console.error(`record: no target for ${liveMisses.join(', ')} (mocks off)`);
+  if (liveFailures.length) console.error(`record: the app answered ${liveFailures.length} errors: ${liveFailures.slice(0, 5).join('; ')}`);
+  if (!useMocks && (liveMisses.length || liveFailures.length)) process.exitCode = 3;
 } finally {
   server?.kill();
 }

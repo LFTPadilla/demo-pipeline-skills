@@ -6,12 +6,27 @@ export function readConfig(project) {
   return JSON.parse(readFileSync(path.join(project, 'demo.config.json'), 'utf8'));
 }
 
+// Columns come from the header row when it exists, so a new column never shifts the old ones.
+// An old table with no header keeps the first four positions.
 export function parseNarration(markdown) {
-  return markdown
-    .split('\n')
-    .map((line) => line.split('|').map((cell) => cell.trim()))
-    .filter((cells) => /^[A-Z]\.\d+$/.test(cells[1] ?? ''))
-    .map((cells) => ({ id: cells[1], start: cells[2] ?? '', screen: cells[3] ?? '', line: cells[4] ?? '' }));
+  const cells = markdown.split('\n').map((line) => line.split('|').map((cell) => cell.trim()));
+  const header = cells.find((row) => /^id$/i.test(row[1] ?? ''));
+  const at = (name, fallback) => {
+    if (!header) return fallback;
+    const index = header.findIndex((cell) => cell.toLowerCase().replace(/\s*\(.*\)$/, '') === name);
+    return index > 0 ? index : fallback;
+  };
+  const col = { id: at('id', 1), start: at('start', 2), screen: at('on screen', 3), line: at('line', 4), proof: at('proof', 5), audio: at('audio', 6) };
+  return cells
+    .filter((row) => /^[A-Z]\.\d+$/.test(row[col.id] ?? ''))
+    .map((row) => ({
+      id: row[col.id],
+      start: row[col.start] ?? '',
+      screen: row[col.screen] ?? '',
+      line: row[col.line] ?? '',
+      proof: row[col.proof] ?? '',
+      audio: row[col.audio] ?? '',
+    }));
 }
 
 export function loadNarration(project) {

@@ -43,13 +43,17 @@ Prices change. Read the vendor pricing page before a long run.
 
 | File | Role |
 |---|---|
-| `narration.md` | The only spoken text. Columns: `id`, `start (s)`, `on screen`, `line` |
-| `demo.config.json` | URL, port, size, colors, voice provider, voice id |
+| `narration.md` | The only spoken text. Columns: `id`, `start (s)`, `on screen`, `line`, and the optional `proof` and `audio` |
+| `demo.config.json` | URL, port, size, colors, voice provider, voice id, and the optional `useMocks` |
 | `scenario.mjs` | Groups, cues, and `mocks` for API responses |
 | `index.html` | Written by `sync.mjs`. HyperFrames composition |
 | `out/<name>.mp4` | The rendered video |
+| `out/quiz.md` | Written by `quiz.mjs`. One question per chapter |
 
 Cue ids look like `A.1`. The letter is the chapter. The number is the line.
+
+Columns are read by name from the header row. A new column never moves the old
+ones, and a table with no header keeps the first four positions.
 
 ## Commands
 
@@ -62,12 +66,56 @@ node <skill>/scripts/record.mjs PROJECT
 node <skill>/scripts/sync.mjs PROJECT
 node <skill>/scripts/render.mjs PROJECT
 node <skill>/scripts/check.mjs PROJECT
+node <skill>/scripts/quiz.mjs PROJECT
 node <skill>/scripts/self-check.mjs
+node <skill>/scripts/gates-check.mjs
 ```
 
 `build.mjs` runs voice, record, sync, render, and check.
 `render.mjs` tries HyperFrames 0.8.143 first. It uses ffmpeg only when that command fails.
 `sync.mjs` writes `index.html` with the captions, the chips, and the corner map.
+`quiz.mjs` reads `out/timing.json` and writes `out/quiz.md`. Run it after `sync.mjs`.
+
+## The proof column
+
+A spoken line is a claim. The `proof` column names what makes it true.
+
+| Cell | What it means |
+|---|---|
+| `test:<path or node id>` | `check.mjs` runs `pytest` on it in the project and fails on a non-zero exit |
+| `cmd:<shell command>` | `check.mjs` runs the command in the project and fails on a non-zero exit |
+| `manual:<who> <YYYY-MM-DD>` | A person checked it. It fails when the date is older than 90 days |
+| empty | No claim is checked. `check.mjs` reports the count and does not fail |
+
+Set `PROOF_TEST` to change the test runner, for example `PROOF_TEST="uv run pytest"`.
+
+## The audio column
+
+An `audio` cell holds the owner's own recording of that line, as a path from the
+project. It replaces the voice provider for that row, and it needs
+`DEEPGRAM_API_KEY` to write the caption from the transcript.
+
+    | A.3 |  | The retry |  |  | voice/a3-owner.m4a |
+
+Leave `line` empty to take the words from the transcript. Fill both to keep your
+own wording as the caption.
+
+A chapter the owner cannot record is a chapter the owner cannot explain. That is
+the point of the column, not a problem with it.
+
+## The live pass
+
+`useMocks` defaults to `true`. Set it to `false` for a second recording against
+the real handlers.
+
+    node <skill>/scripts/record.mjs PROJECT   # writes out/timeline.json
+
+`record.mjs` then installs no mocks, and it fails with exit code 3 when a cue
+finds no target or when the app answers a 4xx or 5xx. `check.mjs` reads the
+`live` block of `out/timeline.json` and fails the build for the same reasons.
+
+Run the live pass with the same `scenario.mjs`. The first pass makes the video.
+The live pass proves the app answers.
 
 ## Corner map
 

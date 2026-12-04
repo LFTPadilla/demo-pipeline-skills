@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // One narration line, one audio file. Provider comes from demo.config.json or VOICE_PROVIDER.
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { execFileSync, spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { loadNarration, probeDuration, readConfig, wordsOf } from './lib.mjs';
@@ -107,6 +107,25 @@ function level(file) {
   execFileSync('mv', [tmp, file]);
 }
 
+// The owner's recording needs speech to text even when stt is off, so the caption has a source.
+async function transcribe(file) {
+  const key = process.env.DEEPGRAM_API_KEY;
+  if (!key) {
+    die([
+      'A narration row names an audio file, so the words must be transcribed.',
+      'DEEPGRAM_API_KEY is not set.',
+      'Set it, or write the line in the narration table and keep the audio for the voice only.',
+    ].join('\n'));
+  }
+  const res = await fetch('https://api.deepgram.com/v1/listen?model=nova-3&punctuate=true', {
+    method: 'POST',
+    headers: { Authorization: `Token ${key}`, 'Content-Type': 'audio/wav' },
+    body: readFileSync(file),
+  });
+  if (!res.ok) die(`Speech-to-text HTTP ${res.status}: ${scrub(await res.text(), key).slice(0, 200)}`);
+  return (await res.json()).results?.channels?.[0]?.alternatives?.[0]?.transcript ?? '';
+}
+
 async function maybeStt(file, text) {
   if (!sttOn) return 'skipped';
   const key = process.env.DEEPGRAM_API_KEY;
@@ -125,6 +144,19 @@ const cues = {};
 let failed = false;
 for (const row of lines) {
   const file = path.join(audioDir, `${row.id}.wav`);
+  // An `audio` cell holds the owner's own recording. It replaces the provider for that line.
+  if (row.audio) {
+    const source = path.resolve(project, row.audio);
+    if (!existsSync(source)) {
+      die(`${row.id}: audio file not found: ${row.audio}`);
+    }
+    execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', source, '-ar', '48000', '-ac', '2', '-c:a', 'pcm_s16le', file]);
+    const heard = await transcribe(file);
+    cues[row.id] = { file: path.relative(project, file), dur: probeDuration(file), text: row.line || heard, stt: 'owner', source: row.audio };
+    console.log(`${row.id}  ${cues[row.id].dur.toFixed(2)}s  owner recording  ${row.audio}`);
+    if (!row.line) console.log(`  line written from the transcript: ${heard}`);
+    continue;
+  }
   if (provider === 'silent') writeSilent(file, silentSeconds(row.line));
   else if (provider === 'elevenlabs') await elevenLabs(row.line, file);
   else if (provider === 'deepgram') await deepgram(row.line, file);
