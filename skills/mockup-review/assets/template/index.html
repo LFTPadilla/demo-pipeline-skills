@@ -30,6 +30,21 @@ input,select{width:100%;max-width:360px;padding:8px;border:1px solid #cbd5e1;bor
      With more than one screen, the layer adds a tab bar and keeps the screen in the URL hash (#screen=id).
      With no data-screen section, the whole page is one screen. Give stable elements an id so comments survive edits. -->
 <main>
+  <section data-screen="ask" data-title="What you asked for">
+    <h1 id="ask-title">What you asked for</h1>
+    <p class="lead">Write the request in the requester's own words. One line per thing you will build. The requester ticks the lines that are right. Only ticked lines become chapters of the demo.</p>
+    <table id="ask-table">
+      <thead><tr><th>#</th><th>What I understood</th><th>Right?</th></tr></thead>
+      <tbody>
+        <tr><td>1</td><td>Replace with one sentence of the request.</td><td>☐</td></tr>
+        <tr><td>2</td><td>Replace with one sentence of the request.</td><td>☐</td></tr>
+        <tr><td>3</td><td>Replace with one sentence of the request.</td><td>☐</td></tr>
+        <tr><td>4</td><td>Replace with one sentence of the request.</td><td>☐</td></tr>
+        <tr><td>5</td><td>Replace with one sentence of the request.</td><td>☐</td></tr>
+      </tbody>
+    </table>
+    <p class="lead">Five lines at most. A line that needs a sixth is two requests.</p>
+  </section>
   <section data-screen="overview" data-title="Overview">
     <h1 id="overview-title">Overview</h1>
     <p class="lead">Short sentence that says what this screen is for.</p>

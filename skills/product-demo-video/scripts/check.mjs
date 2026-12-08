@@ -3,7 +3,8 @@
 import { mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { execFileSync, spawnSync } from 'node:child_process';
 import path from 'node:path';
-import { readConfig } from './lib.mjs';
+import { readConfig, parseNarration } from './lib.mjs';
+import { runProofs } from './proofs.mjs';
 
 const project = path.resolve(process.argv[2] ?? '.');
 const cfg = readConfig(project);
@@ -65,9 +66,21 @@ for (const chapter of timing.chapters) {
 
 const secret = scanSecrets(project);
 console.log(`secrets: ${secret.length ? secret.join(', ') : 'none'}`);
-const ok = syncOk && loudOk && secret.length === 0;
+
+// A spoken line is a claim. Each claim names a test, a command, or a person and a date.
+const narrationRows = parseNarration(readFileSync(path.join(project, 'narration.md'), 'utf8'));
+const proofs = runProofs(narrationRows, project);
+console.log(`proofs: ${proofs.checked} checked, ${proofs.failed.length} failed, ${proofs.missing} without a proof`);
+
+const live = timing.live ?? { useMocks: true, misses: [], httpFailures: [] };
+const liveOk = live.misses.length === 0 && live.httpFailures.length === 0;
+if (!live.useMocks) console.log(`live pass: ${liveOk ? 'all cues found their target and no call failed' : `${live.misses.length} missing targets, ${live.httpFailures.length} failed calls`}`);
+
+const ok = syncOk && loudOk && secret.length === 0 && proofs.failed.length === 0 && liveOk;
 console.log(`max |offset|: ${worst} ms (limit ${limit}). ${ok ? 'PASS' : 'FAIL'}`);
 if (!ok) process.exitCode = 1;
+
+
 
 function scanSecrets(dir) {
   const hits = [];

@@ -34,6 +34,21 @@ prototype/index.html  (holds the marker <!-- cmt:layer -->)
 
 In this file, `SKILL` means the folder that holds this `SKILL.md`.
 
+## The ask screen
+
+The template opens with a screen named `ask`, "What you asked for". Write the
+request in the requester's own words, one line per thing you will build. The
+requester ticks each line that is right.
+
+1. Five lines at most. A request that needs a sixth line is two requests.
+2. Only a ticked line becomes a chapter of the demo. An unticked line is a
+   correction, and the correction comes before the build.
+3. Keep this screen out of the demo video. It is a gate, not a feature.
+
+A restatement catches a gap in health care, where teach-back reviews cover 20
+studies and 19 report a positive result. The same effect on a software request
+is not measured. The cost is one screen, so the gate is worth the doubt.
+
 ## Minimal page
 
 Write the screens between `<!-- proto:begin -->` and `<!-- proto:end -->`. Start from `SKILL/assets/template/index.html`. Edit only the config and the screens.

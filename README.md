@@ -15,9 +15,9 @@ Run the commands in this file from the repo root.
 
 | Skill | What it does |
 |---|---|
-| `mockup-review` | Static one-file prototype, comment layer, Cloudflare Workers |
+| `mockup-review` | Static one-file prototype, an ask readback screen, comment layer, Cloudflare Workers |
 | `live-app-review` | Token-gated proxy in front of a running local app, Tailscale Funnel |
-| `product-demo-video` | Narration, mocked recording, voice, captions, chapter chips, corner map, MP4, checks |
+| `product-demo-video` | Narration, mocked or live recording, the owner's own voice, proof checks, a quiz, captions, chapter chips, corner map, MP4 |
 | `explain-concept` | Picks a diagram, a video, or a short code trail |
 | `diagram-render` | Renders a flowchart or infrastructure picture as a PNG |
 | `explainer-video` | Narrated explainer with invented frames, not a recording of your app |
